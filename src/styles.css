@@ -1,3 +1,5 @@
+/* Theme colours. Dark is the default; light overrides below. The <html data-theme> attribute is
+   set by src/theme.ts (and by a tiny inline script in index.html so there's no flash on launch). */
 :root {
   color-scheme: dark;
   --bg: #0b0b0b;
@@ -11,13 +13,33 @@
   --muted: #9c9c9c;
   --accent: #338ced;
   --accent-ink: #ffffff;
-  --series-2: #e76624;
-  --series-3: #00a888;
   --good: #0aac23;
   --good-text: #53c556;
   --warning: #fbb315;
+  --warn-text: #fbb315;
   --serious: #f18a59;
   --critical: #dc3c3d;
+  --danger-text: #ff8a8a;
+  --done-bg: #13261a;
+  --easy-bg: #12324a;
+  --easy-text: #84b9f3;
+  --solid-bg: #163a20;
+  --grind-bg: #3d2214;
+  --grind-text: #f18a59;
+  --suggest-bg: #3a2e0c;
+  --notice-bg: #2a2210;
+  --notice-border: #5a4410;
+  --notice-text: #ffd98a;
+  --info-bg: #0f2033;
+  --info-border: #1b3f66;
+  --info-text: #b6d5f8;
+  --bad-bg: #2c1212;
+  --bad-border: #6a2222;
+  --bad-text: #ffb3b3;
+  --tabbar-bg: rgba(16, 16, 16, 0.96);
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  --status-band: transparent;
+  --hover: rgba(255, 255, 255, 0.05);
   --radius: 14px;
   --tap: 44px;
   --tabbar: calc(60px + env(safe-area-inset-bottom));
@@ -28,6 +50,53 @@
   color: var(--text);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f2f2f4;
+  --surface: #ffffff;
+  --surface-2: #f2f2f5;
+  --surface-3: #e3e3e8;
+  --border: rgba(11, 11, 11, 0.1);
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --text: #191919;
+  --muted: #666666;
+  --accent: #257de0;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --warning: #f2a600;
+  --warn-text: #8a5a00;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --danger-text: #c62828;
+  --done-bg: #e3f3e7;
+  --easy-bg: #e2eefc;
+  --easy-text: #1b64be;
+  --solid-bg: #e3f3e7;
+  --grind-bg: #fde9df;
+  --grind-text: #b4461b;
+  --suggest-bg: #fff1cc;
+  --notice-bg: #fff6e0;
+  --notice-border: #f0d48a;
+  --notice-text: #6b4a00;
+  --info-bg: #e8f1fc;
+  --info-border: #b6d5f8;
+  --info-text: #0f4a96;
+  --bad-bg: #fdecec;
+  --bad-border: #f3b4b4;
+  --bad-text: #9b1c1c;
+  --tabbar-bg: rgba(255, 255, 255, 0.94);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  /* The iPhone status bar text stays white in a home-screen app, so keep a dark band behind it. */
+  --status-band: #191919;
+  --hover: rgba(0, 0, 0, 0.04);
+}
+
+.status-band {
+  position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
+  background: var(--status-band); z-index: 50; pointer-events: none;
 }
 
 * { box-sizing: border-box; }
@@ -74,9 +143,9 @@ h1, h2, h3, p { margin: 0; }
   min-width: 34px; height: 24px; padding: 0 7px; border-radius: 7px;
   background: var(--surface-3); color: var(--text); font-size: 12px; font-weight: 700;
 }
-.notice { background: #2a2210; border: 1px solid #5a4410; color: #ffd98a; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
-.notice.info { background: #0f2033; border-color: #1b3f66; color: #b6d5f8; }
-.notice.bad { background: #2c1212; border-color: #6a2222; color: #ffb3b3; }
+.notice { background: var(--notice-bg); border: 1px solid var(--notice-border); color: var(--notice-text); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.notice.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+.notice.bad { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad-text); }
 
 /* ---------- buttons */
 .btn {
@@ -86,7 +155,7 @@ h1, h2, h3, p { margin: 0; }
 .btn:active { background: var(--surface-3); }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .btn.primary:active { filter: brightness(0.9); }
-.btn.danger { color: #ff8a8a; }
+.btn.danger { color: var(--danger-text); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--accent); }
 .btn.block { width: 100%; }
 .btn.big { min-height: 54px; font-size: 17px; }
@@ -135,40 +204,40 @@ input.text[type='date']::-webkit-date-and-time-value { text-align: left; }
   display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; border-radius: 11px;
   background: var(--surface-2); border: 1px solid transparent; width: 100%; text-align: left;
 }
-.set-row.done { background: #13261a; }
+.set-row.done { background: var(--done-bg); }
 .set-row .idx { width: 22px; color: var(--muted); font-weight: 700; }
 .set-row .val { font-size: 17px; font-weight: 650; flex: 1; font-variant-numeric: tabular-nums; }
 .set-row .tick { color: var(--good-text); font-weight: 800; }
-.set-row.extra .idx { color: var(--warning); }
+.set-row.extra .idx { color: var(--warn-text); }
 .set-edit { background: var(--surface-2); border: 1px solid var(--accent); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 .set-edit .lbl { width: 56px; color: var(--muted); font-size: 13px; }
 .feel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .feel button { min-height: var(--tap); border-radius: 10px; border: 1px solid var(--border); background: var(--surface-3); font-weight: 600; }
-.feel button.on.easy { background: #12324a; border-color: var(--accent); }
-.feel button.on.solid { background: #163a20; border-color: var(--good); }
-.feel button.on.grind { background: #3d2214; border-color: var(--serious); }
+.feel button.on.easy { background: var(--easy-bg); border-color: var(--accent); }
+.feel button.on.solid { background: var(--solid-bg); border-color: var(--good); }
+.feel button.on.grind { background: var(--grind-bg); border-color: var(--serious); }
 .chip { font-size: 12px; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
-.chip.grind { color: var(--serious); }
-.chip.easy { color: #84b9f3; }
+.chip.grind { color: var(--grind-text); }
+.chip.easy { color: var(--easy-text); }
 .chip.solid { color: var(--good-text); }
-.chip.broken { color: var(--warning); }
+.chip.broken { color: var(--warn-text); }
 .card-foot { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 
 /* ---------- rest timer */
 .rest-bar {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar) + 10px);
   width: min(536px, calc(100% - 24px)); z-index: 20;
-  background: #0f2033; border: 1px solid #1b3f66; border-radius: 16px; padding: 8px 10px;
-  display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  background: var(--info-bg); border: 1px solid var(--info-border); border-radius: 16px; padding: 8px 10px;
+  display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow);
 }
-.rest-bar.over { background: #13261a; border-color: var(--good); }
+.rest-bar.over { background: var(--done-bg); border-color: var(--good); }
 .rest-bar .time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 78px; }
 .rest-bar .lbl { color: var(--muted); font-size: 12px; }
 
 /* ---------- tab bar */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--tabbar);
-  padding-bottom: env(safe-area-inset-bottom); background: rgba(16, 16, 16, 0.96); backdrop-filter: blur(10px);
+  padding-bottom: env(safe-area-inset-bottom); background: var(--tabbar-bg); backdrop-filter: blur(10px);
   border-top: 1px solid var(--border); display: flex; justify-content: center;
 }
 .tabbar .inner { display: flex; width: 100%; max-width: 560px; }
@@ -198,10 +267,10 @@ input.text[type='date']::-webkit-date-and-time-value { text-align: left; }
 .change { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .change:last-child { border-bottom: 0; }
 .change .ic { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
-.change .ic.up { background: #163a20; color: var(--good-text); }
+.change .ic.up { background: var(--solid-bg); color: var(--good-text); }
 .change .ic.same { background: var(--surface-3); color: var(--muted); }
-.change .ic.suggest { background: #3a2e0c; color: var(--warning); }
-.change .ic.down { background: #3d2214; color: var(--serious); }
+.change .ic.suggest { background: var(--suggest-bg); color: var(--warn-text); }
+.change .ic.down { background: var(--grind-bg); color: var(--grind-text); }
 
 /* ---------- sheet */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
@@ -217,7 +286,7 @@ input.text[type='date']::-webkit-date-and-time-value { text-align: left; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--muted); margin-top: 6px; }
 .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 .legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; height: 2px; }
-.tooltip { background: #0b0b0b; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.tooltip { background: var(--surface); box-shadow: var(--shadow); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
 .tooltip .t { color: var(--muted); margin-bottom: 2px; }
 .stat { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
 .milestone { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }

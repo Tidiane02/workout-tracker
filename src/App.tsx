@@ -53,6 +53,7 @@ export default function App() {
 
   return (
     <RestTimerProvider>
+      <div className="status-band" aria-hidden="true" />
       <main className="app">
         {error && <div className="notice bad">Could not open the database: {error}</div>}
         {ready && (

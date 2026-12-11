@@ -5,10 +5,11 @@ import type { Exercise, ExerciseType, Schedule, Template } from '../types';
 import { downloadBackup, parseBackup, restoreBackup } from '../logic/backup';
 import { Field, NumInput } from '../components/ui';
 import { WEEKDAYS, uid } from '../util';
+import { useTheme, type ThemePref } from '../theme';
 import { REST_LABELS } from './Today';
 import { TemplateEditor } from './TemplateEditor';
 
-type Section = 'schedule' | 'templates' | 'exercises' | 'data';
+type Section = 'schedule' | 'templates' | 'exercises' | 'settings';
 
 export default function Program() {
   const [section, setSection] = useState<Section>('schedule');
@@ -30,7 +31,7 @@ export default function Program() {
         <h1>Program</h1>
       </header>
       <div className="seg">
-        {(['schedule', 'templates', 'exercises', 'data'] as Section[]).map((s) => (
+        {(['schedule', 'templates', 'exercises', 'settings'] as Section[]).map((s) => (
           <button key={s} className={section === s ? 'on' : ''} onClick={() => setSection(s)}>
             {s[0].toUpperCase() + s.slice(1)}
           </button>
@@ -39,7 +40,12 @@ export default function Program() {
       {section === 'schedule' && schedule && <ScheduleEditor schedule={schedule} templates={templates} />}
       {section === 'templates' && <TemplateList templates={templates} onOpen={setEditing} />}
       {section === 'exercises' && <ExerciseLibrary exercises={exercises} templates={templates} />}
-      {section === 'data' && <DataPanel />}
+      {section === 'settings' && (
+        <>
+          <AppearanceCard />
+          <DataPanel />
+        </>
+      )}
     </div>
   );
 }
@@ -215,6 +221,30 @@ function ExerciseForm({ initial, onDelete, onClose }: { initial: Exercise; onDel
                   <button className="btn primary sm" onClick={onClose}>Done</button>
                 </div>
               </div>
+  );
+}
+
+// ------------------------------------------------------------------ appearance
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'system', label: 'Match phone' },
+];
+
+function AppearanceCard() {
+  const { pref, theme, setPref } = useTheme();
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <h2>Appearance</h2>
+      <div className="seg" role="radiogroup" aria-label="Theme" style={{ marginTop: 10, marginBottom: 6 }}>
+        {THEME_OPTIONS.map((o) => (
+          <button key={o.value} role="radio" aria-checked={pref === o.value} className={pref === o.value ? 'on' : ''} onClick={() => setPref(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {pref === 'system' && <p className="muted small">Following your phone — currently {theme}.</p>}
+    </div>
   );
 }
 

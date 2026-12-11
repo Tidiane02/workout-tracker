@@ -29,19 +29,17 @@ import {
 import { Sheet } from '../components/ui';
 import { fmtDate, fmtNum, fmtShort, parseISODate, toISODate } from '../util';
 
-// Dark-mode chart palette (validated categorical slots 1–3 + chrome).
-const C = {
-  s1: '#338ced',
-  s2: '#e76624',
-  s3: '#00a888',
-  surface: '#191919',
-  grid: '#303030',
-  axis: '#474747',
-  ink: '#efefef',
-  muted: '#9c9c9c',
-};
-const tick = { fill: C.muted, fontSize: 12 };
-const dot = { r: 4, fill: C.s1, stroke: C.surface, strokeWidth: 2 };
+import { useChartColors } from '../theme';
+
+/** Theme-aware chart colours (validated categorical slots 1–3 + chrome) and shared mark styles. */
+function useChart() {
+  const C = useChartColors();
+  return {
+    C,
+    tick: { fill: C.muted, fontSize: 12 },
+    dot: { r: 4, fill: C.s1, stroke: C.surface, strokeWidth: 2 },
+  };
+}
 
 /** Round domain with 3–6 evenly spaced ticks (steps of 1/2/5 × 10ⁿ). */
 function niceAxis(values: number[]): { lo: number; hi: number; ticks: number[] } {
@@ -134,6 +132,7 @@ export default function Progress() {
 
 // ------------------------------------------------------------------ bench e1RM + projection
 function BenchCard({ sessions }: { sessions: Session[] }) {
+  const { C, tick, dot } = useChart();
   const series = useMemo(() => e1rmSeries(sessions, BENCH_ID), [sessions]);
   if (!series.length) {
     return <Card title="Bench press — estimated 1RM"><p className="muted small">Log a bench session to see your estimated max.</p></Card>;
@@ -246,6 +245,7 @@ function BenchCard({ sessions }: { sessions: Session[] }) {
 
 // ------------------------------------------------------------------ per-exercise
 function ExerciseCardChart({ sessions, exercises }: { sessions: Session[]; exercises: Exercise[] }) {
+  const { C, tick, dot } = useChart();
   const logged = useMemo(() => loggedExerciseIds(sessions), [sessions]);
   const options = exercises.filter((e) => logged.has(e.id)).sort((a, b) => a.name.localeCompare(b.name));
   const [id, setId] = useState<string>(logged.has(BENCH_ID) ? BENCH_ID : options[0]?.id ?? '');
@@ -300,7 +300,7 @@ function ExerciseCardChart({ sessions, exercises }: { sessions: Session[]; exerc
                 <XAxis dataKey="label" tick={tick} axisLine={{ stroke: C.axis }} tickLine={false} minTickGap={12} />
                 <YAxis tick={tick} axisLine={false} tickLine={false} width={36} allowDecimals={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  cursor={{ fill: C.hover }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const p = payload[0].payload as (typeof data)[number];
@@ -319,6 +319,7 @@ function ExerciseCardChart({ sessions, exercises }: { sessions: Session[]; exerc
 
 // ------------------------------------------------------------------ conditioning
 function ConditioningCard({ sessions }: { sessions: Session[] }) {
+  const { C, tick } = useChart();
   const data = useMemo(() => conditioningSeries(sessions).map((p) => ({ ...p, label: fmtShort(p.date) })), [sessions]);
   if (!data.length) return null;
   const top = Math.max(20, Math.ceil((Math.max(...data.map((d) => d.minutes)) + 1) / 4) * 4);
@@ -340,7 +341,7 @@ function ConditioningCard({ sessions }: { sessions: Session[] }) {
             />
             <ReferenceLine y={16} stroke={C.muted} strokeDasharray="2 4" label={{ value: '16 min', position: 'insideTopLeft', fill: C.muted, fontSize: 12 }} />
             <Tooltip
-              cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+              cursor={{ fill: C.hover }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof data)[number];
@@ -357,6 +358,7 @@ function ConditioningCard({ sessions }: { sessions: Session[] }) {
 
 // ------------------------------------------------------------------ pull-ups / chin-ups
 function PullCard({ sessions }: { sessions: Session[] }) {
+  const { C, tick } = useChart();
   const [which, setWhich] = useState<'pullup' | 'chinup'>('pullup');
   const data = useMemo(() => pullSeries(sessions, which).map((p) => ({ ...p, label: fmtShort(p.date) })), [sessions, which]);
   return (
@@ -382,7 +384,7 @@ function PullCard({ sessions }: { sessions: Session[] }) {
                     <XAxis dataKey="label" tick={tick} axisLine={{ stroke: C.axis }} tickLine={false} />
                     <YAxis tick={tick} axisLine={false} tickLine={false} width={36} allowDecimals={false} />
                     <Tooltip
-                      cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                      cursor={{ fill: C.hover }}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const p = payload[0].payload as (typeof data)[number];
