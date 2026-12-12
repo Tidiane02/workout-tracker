@@ -6,6 +6,7 @@ import { downloadBackup, parseBackup, restoreBackup } from '../logic/backup';
 import { Field, NumInput } from '../components/ui';
 import { WEEKDAYS, uid } from '../util';
 import { useTheme, type ThemePref } from '../theme';
+import { setPref, usePrefs } from '../prefs';
 import { REST_LABELS } from './Today';
 import { TemplateEditor } from './TemplateEditor';
 
@@ -43,6 +44,7 @@ export default function Program() {
       {section === 'settings' && (
         <>
           <AppearanceCard />
+          <LoggingCard />
           <DataPanel />
         </>
       )}
@@ -244,6 +246,24 @@ function AppearanceCard() {
         ))}
       </div>
       {pref === 'system' && <p className="muted small">Following your phone — currently {theme}.</p>}
+    </div>
+  );
+}
+
+function LoggingCard() {
+  const { supersetAlternate } = usePrefs();
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <h2>Supersets</h2>
+      <p className="muted small" style={{ marginTop: 4 }}>What opens after you log a set of a paired exercise (A1/A2, B1/B2…).</p>
+      <div className="seg" role="radiogroup" aria-label="Supersets" style={{ marginTop: 10, marginBottom: 0 }}>
+        <button role="radio" aria-checked={!supersetAlternate} className={!supersetAlternate ? 'on' : ''} onClick={() => setPref('supersetAlternate', false)}>
+          Same exercise
+        </button>
+        <button role="radio" aria-checked={supersetAlternate} className={supersetAlternate ? 'on' : ''} onClick={() => setPref('supersetAlternate', true)}>
+          Alternate A1 ↔ A2
+        </button>
+      </div>
     </div>
   );
 }

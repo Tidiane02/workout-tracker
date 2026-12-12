@@ -22,9 +22,10 @@ export function NumInput({
     if (parseNum(text) !== value) setText(fmtNum(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  const size = text.length >= 6 ? ' xlong' : text.length >= 5 ? ' long' : '';
   return (
     <input
-      className={className}
+      className={className + size}
       type="text"
       inputMode={decimal ? 'decimal' : 'numeric'}
       value={text}

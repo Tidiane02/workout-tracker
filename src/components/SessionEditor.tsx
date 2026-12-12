@@ -6,6 +6,7 @@ import { fmtShort } from '../util';
 import { ExerciseCard } from './ExerciseCard';
 import { IntervalsCard } from './IntervalsCard';
 import { Sheet } from './ui';
+import { getPrefs } from '../prefs';
 
 /** Most recent logged result per exercise, before this session. */
 export function useLastResults(sessions: Session[] | undefined, current: Session, exMap: Map<string, Exercise>) {
@@ -37,9 +38,12 @@ function firstFocus(list: LoggedExercise[], from = 0): Focus {
   return null;
 }
 
-/** After logging a set in exercise k: alternate within a superset (A1 → A2 → A1…), else continue down the page. */
-export function nextFocus(list: LoggedExercise[], k: number): Focus {
-  const g = blockGroup(list[k].block);
+/**
+ * After logging a set in exercise k: the next set of the same exercise, then the next exercise down the page.
+ * With `alternate`, supersets go back and forth instead (A1 → A2 → A1…).
+ */
+export function nextFocus(list: LoggedExercise[], k: number, alternate = false): Focus {
+  const g = alternate ? blockGroup(list[k].block) : null;
   if (g) {
     let start = k;
     while (start > 0 && blockGroup(list[start - 1].block) === g) start--;
@@ -85,7 +89,7 @@ export function SessionEditor({
   const logged = (i: number, le: LoggedExercise) => {
     const exercises = session.exercises.map((x, j) => (j === i ? le : x));
     onChange({ ...session, exercises });
-    setFocus(nextFocus(exercises, i));
+    setFocus(nextFocus(exercises, i, getPrefs().supersetAlternate));
   };
   const removeEx = (i: number) => {
     onChange({ ...session, exercises: session.exercises.filter((_, j) => j !== i) });
