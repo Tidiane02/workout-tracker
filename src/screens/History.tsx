@@ -13,6 +13,10 @@ import { templateTitle } from './Today';
 
 function sessionLine(s: Session, exMap: Map<string, Exercise>): string {
   const parts: string[] = [];
+  if (s.soccer) {
+    if (s.soccer.minutes) parts.push(`${s.soccer.minutes} min`);
+    parts.push(s.soccer.effort === 'full' ? 'full game' : 'light');
+  }
   const hm = hardMinutes(s);
   if (hm > 0) parts.push(`${fmtNum(Math.round(hm * 10) / 10)} hard min`);
   const sets = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);

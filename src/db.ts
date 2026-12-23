@@ -11,6 +11,7 @@ import type {
   Snapshot,
   Template,
 } from './types';
+import type { WeekOverrides } from './logic/readiness';
 import { seedExercises, seedGoals, seedMilestones, seedSchedule, seedSessions, seedTemplates } from './seed';
 
 export interface MetaRow {
@@ -28,6 +29,8 @@ export interface MetaMap {
   migratedAt: string;
   /** What the upgrade changed (e.g. "Triceps pushdown: 42.5 lb in Upper A, 40 lb in Upper B → shared 40 lb"). */
   migrationNotes: string[];
+  /** This week's swaps (V2 §4.2) — the saved weekly schedule never changes. */
+  weekOverrides: WeekOverrides;
 }
 
 class WorkoutDB extends Dexie {
