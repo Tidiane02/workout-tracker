@@ -101,6 +101,15 @@ export interface Change {
   reason: string;
   /** Optional alternative the user can apply with one tap (e.g. a 5–10% drop). */
   alt?: { label: string; patch: Partial<TemplateItem> };
+  /** Version 2: a choice of one-tap actions, e.g. "Add 5 lb" / "Not yet" (spec V2 §2.4). */
+  actions?: ChangeAction[];
+}
+
+export interface ChangeAction {
+  label: string;
+  /** Shown after it was applied. */
+  done: string;
+  patch: Partial<TemplateItem>;
 }
 
 export interface Session {

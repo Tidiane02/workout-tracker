@@ -29,6 +29,7 @@ export function ExerciseCard({
   onLogged,
   onChange,
   onRemove,
+  addWeight,
 }: {
   le: LoggedExercise;
   ex?: Exercise;
@@ -42,6 +43,8 @@ export function ExerciseCard({
   onLogged: (i: number, le: LoggedExercise) => void;
   onChange: (le: LoggedExercise) => void;
   onRemove: () => void;
+  /** The "Add 5 lb" card (V2 §2.4). */
+  addWeight?: { text: string; label: string; onAdd: () => void; onNotYet: () => void };
 }) {
   const timer = useRestTimer();
   const setActive = onActivate;
@@ -85,6 +88,16 @@ export function ExerciseCard({
           {item?.notes && <div className="last">{item.notes}</div>}
         </div>
       </div>
+
+      {addWeight && (
+        <div className="notice info" style={{ margin: '10px 0 0' }}>
+          <div>{addWeight.text}</div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn primary sm" onClick={addWeight.onAdd}>{addWeight.label}</button>
+            <button className="btn sm" onClick={addWeight.onNotYet}>Not yet</button>
+          </div>
+        </div>
+      )}
 
       <div className="sets">
         {le.sets.map((s, i) =>
@@ -187,8 +200,10 @@ function SetEditor({
         <button className="btn ghost sm" onClick={onClose}>Close</button>
       </div>
 
-      {(type === 'weight' || (type === 'bodyweight' && set.weight != null)) && (
-        <Stepper label="Weight" value={set.weight} onChange={(v) => onPatch({ weight: v })} steps={[5, 2.5]} unit="lb" />
+      {type === 'weight' && <Stepper label="Weight" value={set.weight} onChange={(v) => onPatch({ weight: v })} steps={[5, 2.5]} unit="lb" />}
+      {type === 'bodyweight' && (
+        // Added weight (V2 §2.4): empty or 0 = plain bodyweight.
+        <Stepper label="Added weight" value={set.weight} onChange={(v) => onPatch({ weight: v ? v : undefined })} steps={[5, 2.5]} unit="lb added" />
       )}
       {type === 'time' ? (
         <Stepper label="Seconds" value={set.seconds} onChange={(v) => onPatch({ seconds: v })} steps={[5]} unit={'s' + per} />

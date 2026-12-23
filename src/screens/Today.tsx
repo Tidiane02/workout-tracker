@@ -105,7 +105,7 @@ export default function Today() {
         <div className="card">
           <SessionStats session={justFinished} />
           <h2 style={{ marginTop: 6 }}>Next time</h2>
-          <ChangeList session={justFinished} />
+          <ChangeList session={justFinished} actions />
         </div>
         <button className="btn primary block big" style={{ marginTop: 14 }} onClick={() => setJustFinished(null)}>
           Done
@@ -166,10 +166,11 @@ export default function Today() {
         </header>
         {gap >= DETRAIN_DAYS && t?.items.some((i) => exMap.get(i.exerciseId)?.mainLift) && (
           <div className="notice" style={{ marginBottom: 12 }}>
-            {gap} days since your last session — main lifts are pre-filled ~10% lighter to ease back in.
+            {gap} days since your last session — main lifts are pre-filled ~10% lighter to ease back in. This counts as a light
+            session: targets won’t change.
           </div>
         )}
-        <SessionEditor key={session.id} session={session} exercises={exercises} template={t} sessions={sessions} live onChange={save} />
+        <SessionEditor key={session.id} session={session} exercises={exercises} template={t} templates={templates} sessions={sessions} live onChange={save} />
         <div className="row" style={{ marginTop: 16 }}>
           <button className="btn danger" onClick={() => discard(session)}>Discard</button>
           <button className="btn primary big grow" disabled={busy} onClick={() => finish(session)}>

@@ -312,3 +312,7 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
 .reorder .icon-btn { width: 38px; height: 30px; font-size: 12px; }
 .edit-box { background: var(--surface-2); border-radius: 12px; padding: 10px; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 10px; }
 .edit-box input.text, .edit-box select.text, .edit-box textarea.text { background: var(--bg); }
+
+/* V2: small 'Light' label on light sessions in History */
+.chip.light-chip { margin-left: 8px; vertical-align: 2px; font-weight: 600; }
+

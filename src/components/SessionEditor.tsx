@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { Exercise, LoggedExercise, Session, Template } from '../types';
+import type { Exercise, LoggedExercise, Session, Template, TemplateItem } from '../types';
 import { blockGroup, summarizeSets } from '../logic/format';
 import { newSet } from '../logic/build';
 import { fmtShort } from '../util';
@@ -7,6 +7,9 @@ import { ExerciseCard } from './ExerciseCard';
 import { IntervalsCard } from './IntervalsCard';
 import { Sheet } from './ui';
 import { getPrefs } from '../prefs';
+import { addWeightActions, addWeightDue } from '../logic/progression';
+import { applyAlt, rowFinder } from '../logic/finish';
+import { targetLabel } from '../logic/format';
 
 /** Most recent logged result per exercise, before this session. */
 export function useLastResults(sessions: Session[] | undefined, current: Session, exMap: Map<string, Exercise>) {
@@ -67,6 +70,7 @@ export function SessionEditor({
   session,
   exercises,
   template,
+  templates,
   sessions,
   live,
   onChange,
@@ -74,6 +78,8 @@ export function SessionEditor({
   session: Session;
   exercises: Exercise[];
   template?: Template;
+  /** All templates (to find rows that share a target); only needed for the live session. */
+  templates?: Template[];
   sessions?: Session[];
   live: boolean;
   onChange: (s: Session) => void;
@@ -91,6 +97,17 @@ export function SessionEditor({
     onChange({ ...session, exercises });
     setFocus(nextFocus(exercises, i, getPrefs().supersetAlternate));
   };
+  const rowOf = useMemo(() => rowFinder(templates ?? (template ? [template] : [])), [templates, template]);
+
+  /** "Add 5 lb": the shared target goes up, and this session's open sets take the new weight and reps. */
+  const addWeight = async (k: number, item: TemplateItem, ex: Exercise) => {
+    const [add] = addWeightActions(item, ex);
+    await applyAlt(template!.id, item.id, add.patch);
+    const le = session.exercises[k];
+    setEx(k, { ...le, sets: le.sets.map((x) => (x.done ? x : { ...x, weight: add.patch.targetWeight, reps: item.repsMin })) });
+  };
+  const notYet = (item: TemplateItem, ex: Exercise) => void applyAlt(template!.id, item.id, addWeightActions(item, ex)[1].patch);
+
   const removeEx = (i: number) => {
     onChange({ ...session, exercises: session.exercises.filter((_, j) => j !== i) });
     setFocus(null);
@@ -121,6 +138,8 @@ export function SessionEditor({
     for (let k = i; k < j; k++) {
       const le = session.exercises[k];
       const item = template?.items.find((it) => it.id === le.itemId);
+      const ex = exMap.get(le.exerciseId);
+      const due = live && item && ex && sessions && addWeightDue(item, ex, sessions, rowOf);
       cards.push(
         <ExerciseCard
           key={`${session.id}-${k}-${le.exerciseId}`}
@@ -134,6 +153,16 @@ export function SessionEditor({
           onLogged={(_set, x) => logged(k, x)}
           onChange={(x) => setEx(k, x)}
           onRemove={() => removeEx(k)}
+          addWeight={
+            due && item && ex
+              ? {
+                  text: `${targetLabel(item, ex)}${ex.tracksUnbroken ? ' unbroken' : ''} done last time — time to add weight.`,
+                  label: addWeightActions(item, ex)[0].label,
+                  onAdd: () => void addWeight(k, item, ex),
+                  onNotYet: () => notYet(item, ex),
+                }
+              : undefined
+          }
         />,
       );
     }

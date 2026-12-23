@@ -31,6 +31,11 @@ export function targetLabel(item: TemplateItem, ex?: Exercise): string {
   const per = ex?.perSide ? '/side' : '';
   if (ex?.type === 'time') return `${item.sets} × ${item.targetSeconds ?? 30} s${per}`;
   const t = currentTargetReps(item, ex);
+  if (ex?.type === 'bodyweight') {
+    // Added weight shows as "+5 lb"; plain bodyweight has no weight (V2 §2.4).
+    const added = item.targetWeight ? ` @ +${fmtNum(item.targetWeight)} lb` : '';
+    return `${item.sets} × ${t}${per}${added}`;
+  }
   let reps: string;
   if (item.repsMin !== item.repsMax && item.rule === 'double') {
     reps = `${item.repsMin}–${item.repsMax}${t !== item.repsMin ? ` (aim ${t})` : ''}`;
@@ -59,7 +64,7 @@ export function summarizeSets(le: LoggedExercise, ex?: Exercise): string {
   const parts: { text: string; n: number; flag: string }[] = [];
   for (const s of done) {
     const text = setText(s, ex);
-    const flag = s.feel === 'grind' ? '!' : s.unbroken === false ? '*' : '';
+    const flag = s.repsLeft === 0 || (s.repsLeft == null && s.feel === 'grind') ? '!' : s.unbroken === false ? '*' : '';
     const last = parts[parts.length - 1];
     if (last && last.text === text && last.flag === flag) last.n++;
     else parts.push({ text, n: 1, flag });

@@ -84,6 +84,7 @@ export default function History() {
                   <div className="grow">
                     <div style={{ fontWeight: 600 }}>
                       {templateTitle(templates.find((t) => t.id === s.templateId), s)}
+                      {s.mode === 'light' && <span className="chip light-chip">Light</span>}
                     </div>
                     <div className="muted small">{fmtDate(s.date)} · {sessionLine(s, exMap)}</div>
                   </div>
@@ -198,7 +199,7 @@ function SessionDetail({
       <header className="page-head">
         <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={back}>‹ History</button>
         <h1>{templateTitle(t, s)}</h1>
-        <div className="sub">{fmtDate(s.date, true)}</div>
+        <div className="sub">{fmtDate(s.date, true)}{s.mode === 'light' ? ' · Light session' : ''}</div>
       </header>
 
       <div className="card stack">

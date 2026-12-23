@@ -4,7 +4,7 @@
 import type { Exercise, ExerciseProgress, IntervalPlan, Session, Template, TemplateItem } from '../types';
 import { fmtNum } from '../util';
 import { itemWeights } from './format';
-import { progressIntervals } from './progression';
+import { chronological, progressIntervals } from './progression';
 import { mergeTemplate, progressKey, progressMap, stripItem } from './targets';
 
 export const DATA_VERSION = 2;
@@ -18,12 +18,6 @@ export interface MigrationResult {
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null)) ?? ([] as unknown as T);
 
-/** Finished sessions, oldest first: by date, then by finish time (§2.2). */
-export function chronological(sessions: Session[]): Session[] {
-  return sessions
-    .filter((s) => s.status === 'done')
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.finishedAt ?? '').localeCompare(b.finishedAt ?? ''));
-}
 
 const topWeight = (i: TemplateItem): number | undefined => {
   const ws = itemWeights(i);

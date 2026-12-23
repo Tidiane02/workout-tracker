@@ -6,8 +6,10 @@ import { fmtNum } from '../util';
 
 const ICON: Record<Change['kind'], string> = { up: '↑', same: '=', suggest: '!', down: '↓' };
 
-export function ChangeList({ session }: { session: Session }) {
+/** `actions`: offer the one-tap choices ("Add 5 lb" / "Not yet") — only right after finishing. */
+export function ChangeList({ session, actions = false }: { session: Session; actions?: boolean }) {
   const [applied, setApplied] = useState<Record<string, boolean>>({});
+  const [chosen, setChosen] = useState<Record<number, string>>({});
   const changes = session.changes ?? [];
   if (!changes.length) return <p className="muted small">No targets changed.</p>;
   const order: Change['kind'][] = ['up', 'suggest', 'down', 'same'];
@@ -37,6 +39,26 @@ export function ChangeList({ session }: { session: Session }) {
               >
                 {applied[i] ? 'Applied ✓' : c.alt.label}
               </button>
+            )}
+            {actions && c.actions && session.templateId && c.itemId && (
+              chosen[i] ? (
+                <div className="small" style={{ marginTop: 6, fontWeight: 600 }}>{chosen[i]}</div>
+              ) : (
+                <div className="row" style={{ marginTop: 6 }}>
+                  {c.actions.map((a, k) => (
+                    <button
+                      key={a.label}
+                      className={`btn sm ${k === 0 ? 'primary' : ''}`}
+                      onClick={async () => {
+                        await applyAlt(session.templateId!, c.itemId!, a.patch);
+                        setChosen({ ...chosen, [i]: a.done });
+                      }}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              )
             )}
           </div>
         </div>

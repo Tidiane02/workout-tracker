@@ -55,7 +55,8 @@ export function progressFromItem(item: TemplateItem, existing?: ExerciseProgress
   else delete p.setWeights;
   if (item.targetReps != null) p.targetReps = item.targetReps;
   else delete p.targetReps;
-  if (item.hideAddWeightSessions != null) p.hideAddWeightSessions = item.hideAddWeightSessions;
+  if (item.hideAddWeightSessions) p.hideAddWeightSessions = item.hideAddWeightSessions;
+  else delete p.hideAddWeightSessions;
   return p;
 }
 
