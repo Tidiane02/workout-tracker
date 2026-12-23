@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Exercise, Feel, LoggedExercise, LoggedSet, TemplateItem } from '../types';
+import type { Exercise, LoggedExercise, LoggedSet, RepsLeft, TemplateItem } from '../types';
 import { fmtNum, fmtSec } from '../util';
 import { targetLabel } from '../logic/format';
 import { newSet } from '../logic/build';
 import { NumInput, Stepper } from './ui';
 import { useRestTimer } from './RestTimer';
 
-const FEELS: Feel[] = ['easy', 'solid', 'grind'];
+const LEFT: RepsLeft[] = [0, 1, 2, 3, 4];
+const leftText = (n: RepsLeft) => (n >= 4 ? '4+' : String(n));
+
+/** Reps left is asked on lifts only — not on power moves, sprints or timed holds (V2 §3). */
+export function ratesRepsLeft(ex: Exercise | undefined, block: string): boolean {
+  return (ex?.type === 'weight' || ex?.type === 'bodyweight') && !/^power$/i.test(block.trim());
+}
 const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300];
 
 function setValue(s: LoggedSet, ex?: Exercise): string {
@@ -55,8 +61,10 @@ export function ExerciseCard({
   const updateSet = (i: number, patch: Partial<LoggedSet>) =>
     onChange({ ...le, sets: le.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
-  const logSet = (i: number) => {
-    const sets = le.sets.map((x, j) => (j === i ? { ...x, done: true, feel: x.feel ?? 'solid' } : x));
+  const rated = ratesRepsLeft(ex, le.block);
+  /** Logs set i; tapping a reps-left number logs it with that rating (one tap, V2 §3). */
+  const logSet = (i: number, repsLeft?: RepsLeft) => {
+    const sets = le.sets.map((x, j) => (j === i ? { ...x, done: true, ...(repsLeft != null ? { repsLeft } : {}) } : x));
     onLogged(i, { ...le, sets });
     if (live && rest > 0) timer.start(rest, `Rest · ${ex?.name ?? ''}`);
   };
@@ -64,7 +72,7 @@ export function ExerciseCard({
   const addSet = () => {
     const last = le.sets[le.sets.length - 1];
     const s: LoggedSet = last
-      ? { ...last, done: false, feel: undefined, unbroken: ex?.tracksUnbroken ? true : undefined }
+      ? { ...last, done: false, feel: undefined, repsLeft: undefined, unbroken: ex?.tracksUnbroken ? true : undefined }
       : newSet(ex, item ?? {}, item?.targetWeight, item?.repsMax);
     onChange({ ...le, sets: [...le.sets, s] });
     setActive(le.sets.length);
@@ -83,7 +91,12 @@ export function ExerciseCard({
         <span className="badge">{le.block || '—'}</span>
         <div className="grow">
           <div className="name">{ex?.name ?? 'Unknown exercise'}</div>
-          {item && <div className="target num">{targetLabel(item, ex)}</div>}
+          {item && (
+            <div className="target num">
+              {targetLabel(item, ex)}
+              {rated && <span className="aim"> · {ex?.mainLift ? '1–2 left' : 'about 1 left'}</span>}
+            </div>
+          )}
           {lastText && <div className="last">Last: {lastText}</div>}
           {item?.notes && <div className="last">{item.notes}</div>}
         </div>
@@ -108,8 +121,9 @@ export function ExerciseCard({
               set={s}
               ex={ex}
               extra={i >= plannedSets}
+              rated={rated}
               onPatch={(p) => updateSet(i, p)}
-              onLog={() => logSet(i)}
+              onLog={(r) => logSet(i, r)}
               onClose={() => setActive(null)}
             />
           ) : (
@@ -123,7 +137,8 @@ export function ExerciseCard({
               <span className="idx">{i + 1}</span>
               <span className={`val ${s.done ? '' : 'muted'}`}>{setValue(s, ex)}</span>
               {s.unbroken === false && <span className="chip broken">broken</span>}
-              {s.feel && s.done && <span className={`chip ${s.feel}`}>{s.feel}</span>}
+              {s.done && s.repsLeft != null && <span className={`chip ${s.repsLeft === 0 ? 'grind' : 'left'}`}>{leftText(s.repsLeft)} left</span>}
+              {s.done && s.repsLeft == null && s.feel && <span className={`chip ${s.feel}`}>{s.feel}</span>}
               {s.done ? <span className="tick">✓</span> : <span className="muted small">tap</span>}
             </button>
           ),
@@ -171,6 +186,7 @@ function SetEditor({
   set,
   ex,
   extra,
+  rated,
   onPatch,
   onLog,
   onClose,
@@ -179,8 +195,9 @@ function SetEditor({
   set: LoggedSet;
   ex?: Exercise;
   extra: boolean;
+  rated: boolean;
   onPatch: (p: Partial<LoggedSet>) => void;
-  onLog: () => void;
+  onLog: (repsLeft?: RepsLeft) => void;
   onClose: () => void;
 }) {
   const per = ex?.perSide ? '/side' : '';
@@ -223,20 +240,35 @@ function SetEditor({
           <button className={set.unbroken === false ? 'on grind' : ''} onClick={() => onPatch({ unbroken: false })}>With breaks</button>
         </div>
       )}
-      <div className="feel" role="group" aria-label="Feel">
-        {FEELS.map((f) => (
-          <button key={f} className={`${set.feel === f ? 'on' : ''} ${f}`} onClick={() => onPatch({ feel: set.feel === f ? undefined : f })}>
-            {f[0].toUpperCase() + f.slice(1)}
-          </button>
-        ))}
-      </div>
+      {rated && (
+        <div>
+          <div className="muted small" style={{ marginBottom: 6 }}>How many more could you have done?</div>
+          <div className="left-pick" role="group" aria-label="Reps left">
+            {LEFT.map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={set.repsLeft === n}
+                aria-label={`${leftText(n)} reps left${set.done ? '' : ' — log set'}`}
+                className={`${set.repsLeft === n ? 'on' : ''} ${n === 0 ? 'zero' : ''}`}
+                onClick={() => (set.done ? onPatch({ repsLeft: set.repsLeft === n ? undefined : n }) : onLog(n))}
+              >
+                {leftText(n)}
+              </button>
+            ))}
+          </div>
+          {set.repsLeft == null && set.feel && <div className="muted small" style={{ marginTop: 4 }}>Rated “{set.feel}” (Version 1 rating, kept as is)</div>}
+        </div>
+      )}
       {set.done ? (
         <div className="row">
           <button className="btn grow" onClick={() => onPatch({ done: false })}>Mark not done</button>
           <button className="btn primary grow" onClick={onClose}>Save</button>
         </div>
       ) : (
-        <button className="btn primary big block" onClick={onLog}>✓ Log set</button>
+        <button className={`btn big block ${rated ? '' : 'primary'}`} onClick={() => onLog()}>
+          ✓ Log set{rated ? ' without rating' : ''}
+        </button>
       )}
     </div>
   );

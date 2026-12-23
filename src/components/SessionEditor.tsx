@@ -120,7 +120,7 @@ export function SessionEditor({
       .flatMap((s) => s.exercises)
       .find((le) => le.exerciseId === ex.id && le.sets.some((x) => x.done));
     const sets = lastLogged
-      ? lastLogged.sets.filter((x) => x.done).map((x) => ({ ...x, done: false, feel: undefined }))
+      ? lastLogged.sets.filter((x) => x.done).map((x) => ({ ...x, done: false, feel: undefined, repsLeft: undefined }))
       : Array.from({ length: 3 }, () => newSet(ex, {}, undefined, 10));
     onChange({ ...session, exercises: [...session.exercises, { exerciseId: ex.id, block: 'X', sets, restSeconds: 90 }] });
     setAdding(false);

@@ -316,3 +316,11 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
 /* V2: small 'Light' label on light sessions in History */
 .chip.light-chip { margin-left: 8px; vertical-align: 2px; font-weight: 600; }
 
+
+/* V2 §3: reps left 0 · 1 · 2 · 3 · 4+ — tapping a number logs the set */
+.left-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.left-pick button { min-height: 52px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-3); font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
+.left-pick button.on { background: var(--easy-bg); border-color: var(--accent); }
+.left-pick button.on.zero { background: var(--grind-bg); border-color: var(--serious); }
+.chip.left { color: var(--easy-text); }
+.target .aim { color: var(--muted); font-weight: 400; }
