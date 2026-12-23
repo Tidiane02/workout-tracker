@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { db } from '../db';
 import { useLive } from '../hooks';
+import { loadTemplates } from '../logic/templates';
 import type { Exercise, Session, Template } from '../types';
 import { buildSession } from '../logic/build';
 import { hardMinutes } from '../logic/progression';
@@ -28,7 +29,7 @@ function sessionLine(s: Session, exMap: Map<string, Exercise>): string {
 export default function History() {
   const sessions = useLive(() => db.sessions.orderBy('date').reverse().toArray());
   const exercises = useLive(() => db.exercises.toArray());
-  const templates = useLive(() => db.templates.orderBy('order').toArray());
+  const templates = useLive(loadTemplates);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newSession, setNewSession] = useState<Session | null>(null);
   const [adding, setAdding] = useState(false);

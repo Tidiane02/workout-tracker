@@ -3,6 +3,8 @@ import { db, getMeta, setMeta } from '../db';
 import type { Exercise, IntervalPlan, Rule, Template, TemplateItem } from '../types';
 import { targetLabel } from '../logic/format';
 import { intervalPlanLabel } from '../logic/progression';
+import { mergeItem, planSpeeds, progressKey } from '../logic/targets';
+import { saveTemplate } from '../logic/templates';
 import { Field, NumInput } from '../components/ui';
 import { fmtNum, parseNum, uid } from '../util';
 
@@ -15,10 +17,12 @@ const RULES: { value: Rule; label: string }[] = [
 export function TemplateEditor({
   initial,
   exercises,
+  templates,
   onBack,
 }: {
   initial: Template;
   exercises: Exercise[];
+  templates: Template[];
   onBack: () => void;
 }) {
   const [t, setT] = useState<Template>(initial);
@@ -26,12 +30,26 @@ export function TemplateEditor({
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const sortedEx = [...exercises].sort((a, b) => a.name.localeCompare(b.name));
 
-  const save = (next: Template) => {
+  /** Saves the plan; `targetsOf` = rows whose shared target was edited here (V2 §2.2). */
+  const save = (next: Template, targetsOf: TemplateItem[] = []) => {
     setT(next);
-    void db.templates.put(next);
+    void saveTemplate(next, targetsOf);
   };
-  const setItem = (id: string, patch: Partial<TemplateItem>) =>
-    save({ ...t, items: t.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
+  const setItem = (id: string, patch: Partial<TemplateItem>) => {
+    const old = t.items.find((i) => i.id === id);
+    if (!old) return;
+    const item = { ...old, ...patch };
+    const next = { ...t, items: t.items.map((i) => (i.id === id ? item : i)) };
+    if (progressKey(item) === progressKey(old)) return save(next, [item]);
+    // The row now has another exercise or rep range: it takes that shared target if there is one.
+    setT(next);
+    void db.progress.get(progressKey(item)).then(async (rec) => {
+      await saveTemplate(next, rec ? [] : [item]);
+      if (rec) setT((cur) => ({ ...cur, items: cur.items.map((i) => (i.id === id ? mergeItem(i, new Map([[rec.id, rec]])) : i)) }));
+    });
+  };
+  const sharedWith = (item: TemplateItem) =>
+    templates.filter((o) => o.id !== t.id && o.items.some((i) => progressKey(i) === progressKey(item))).map((o) => o.name);
   const move = (idx: number, d: number) => {
     const j = idx + d;
     if (j < 0 || j >= t.items.length) return;
@@ -58,7 +76,7 @@ export function TemplateEditor({
   const duplicate = async () => {
     const count = await db.templates.count();
     const copy: Template = { ...t, id: uid(), name: `${t.name} (copy)`, order: count, items: t.items.map((i) => ({ ...i, id: uid() })) };
-    await db.templates.put(copy);
+    await saveTemplate(copy, []);
     onBack();
   };
 
@@ -109,6 +127,7 @@ export function TemplateEditor({
                     item={item}
                     ex={ex}
                     exercises={sortedEx}
+                    sharedWith={sharedWith(item)}
                     onChange={(p) => setItem(item.id, p)}
                     onRemove={() => {
                       if (!confirm(`Remove ${ex?.name ?? 'this exercise'} from ${t.name}?`)) return;
@@ -137,6 +156,7 @@ function ItemForm({
   item,
   ex,
   exercises,
+  sharedWith,
   onChange,
   onRemove,
   onClose,
@@ -144,6 +164,7 @@ function ItemForm({
   item: TemplateItem;
   ex?: Exercise;
   exercises: Exercise[];
+  sharedWith: string[];
   onChange: (p: Partial<TemplateItem>) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -211,6 +232,11 @@ function ItemForm({
           )}
         </div>
       )}
+      {type !== 'time' && sharedWith.length > 0 && (
+        <p className="muted small" style={{ margin: 0 }}>
+          Target shared with {sharedWith.join(', ')} (same exercise and rep range) — changing it here changes it there too.
+        </p>
+      )}
       <Field label="Progression rule">
         <select className="text" value={item.rule} onChange={(e) => onChange({ rule: e.target.value as Rule })}>
           {RULES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -242,6 +268,14 @@ function IntervalPlanEditor({ plan, onChange }: { plan?: IntervalPlan; onChange:
     );
   }
   const set = (p: Partial<IntervalPlan>) => onChange({ ...plan, ...p });
+  return <IntervalPlanFields plan={plan} set={set} onRemove={() => onChange(undefined)} />;
+}
+
+function IntervalPlanFields({ plan, set, onRemove }: { plan: IntervalPlan; set: (p: Partial<IntervalPlan>) => void; onRemove: () => void }) {
+  const [speedsText, setSpeedsText] = useState(() => {
+    const s = planSpeeds(plan);
+    return s.every((x) => x === s[0]) ? fmtNum(s[0]) : s.map(fmtNum).join(', ');
+  });
   const minutes = (s: number) => Math.round((s / 60) * 100) / 100;
   return (
     <div className="card stack">
@@ -256,8 +290,19 @@ function IntervalPlanEditor({ plan, onChange }: { plan?: IntervalPlan; onChange:
         <Field label="Work (min)">
           <NumInput value={minutes(plan.workSeconds)} onChange={(v) => set({ workSeconds: Math.round((v ?? 0) * 60) })} />
         </Field>
-        <Field label="Speed (mph)">
-          <NumInput value={plan.speedMph} onChange={(v) => set({ speedMph: v ?? 0 })} />
+        <Field label="Speeds (mph)">
+          <input
+            className="text num"
+            inputMode="decimal"
+            placeholder="9, 9, 8.5, 8.5"
+            aria-label="Speed per interval"
+            value={speedsText}
+            onChange={(e) => {
+              setSpeedsText(e.target.value);
+              const sp = e.target.value.split(/[,;\s/]+/).map(parseNum).filter((n): n is number => n != null && n > 0);
+              if (sp.length) set({ speedMph: Math.min(...sp), speedsMph: sp });
+            }}
+          />
         </Field>
         <Field label="Incline (%)">
           <NumInput value={plan.incline} onChange={(v) => set({ incline: v })} />
@@ -277,7 +322,7 @@ function IntervalPlanEditor({ plan, onChange }: { plan?: IntervalPlan; onChange:
           <NumInput value={plan.speedStep} onChange={(v) => set({ speedStep: v ?? 0.5 })} />
         </Field>
       </div>
-      <button className="btn danger sm" onClick={() => confirm('Remove treadmill intervals from this template?') && onChange(undefined)}>
+      <button className="btn danger sm" onClick={() => confirm('Remove treadmill intervals from this template?') && onRemove()}>
         Remove intervals
       </button>
     </div>

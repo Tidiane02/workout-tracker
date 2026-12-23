@@ -1,5 +1,16 @@
 import Dexie, { type Table } from 'dexie';
-import type { Exercise, Milestone, Profile, Readiness, Schedule, Session, Template } from './types';
+import type {
+  BodyLog,
+  Exercise,
+  ExerciseProgress,
+  Milestone,
+  Profile,
+  Readiness,
+  Schedule,
+  Session,
+  Snapshot,
+  Template,
+} from './types';
 import { seedExercises, seedGoals, seedMilestones, seedSchedule, seedSessions, seedTemplates } from './seed';
 
 export interface MetaRow {
@@ -12,6 +23,11 @@ export interface MetaMap {
   milestones: Milestone[];
   goals: string[];
   seededAt: string;
+  /** Shape of the stored data: missing = Version 1, 2 = Version 2 (see logic/migrate.ts). */
+  dataVersion: number;
+  migratedAt: string;
+  /** What the upgrade changed (e.g. "Triceps pushdown: 42.5 lb in Upper A, 40 lb in Upper B → shared 40 lb"). */
+  migrationNotes: string[];
 }
 
 class WorkoutDB extends Dexie {
@@ -19,9 +35,12 @@ class WorkoutDB extends Dexie {
   templates!: Table<Template, string>;
   sessions!: Table<Session, string>;
   meta!: Table<MetaRow, string>;
-  // v2-ready tables (unused in v1)
   profile!: Table<Profile, string>;
   readiness!: Table<Readiness, string>;
+  // Version 2
+  progress!: Table<ExerciseProgress, string>;
+  body!: Table<BodyLog, string>;
+  snapshots!: Table<Snapshot, string>;
 
   constructor() {
     super('workout-tracker');
@@ -33,12 +52,25 @@ class WorkoutDB extends Dexie {
       profile: 'id',
       readiness: 'date',
     });
+    // `readiness` changes its key from `date` to `id`. IndexedDB can't change a key in place, so the
+    // table is dropped (it was never written to in Version 1) and created again in the next version.
+    this.version(2).stores({ readiness: null });
+    // Schema only. Moving the data into the new shape is done by logic/upgrade.ts in one transaction,
+    // after a full Version 1 copy has been saved.
+    this.version(3).stores({
+      readiness: 'id, date',
+      progress: 'id, exerciseId',
+      body: 'date',
+      snapshots: 'id',
+    });
   }
 }
 
 export const db = new WorkoutDB();
 
-export const ALL_TABLES = ['exercises', 'templates', 'sessions', 'meta', 'profile', 'readiness'] as const;
+/** Tables that hold the user's data and go into backups (snapshots are not exported). */
+export const DATA_TABLES = ['exercises', 'templates', 'sessions', 'meta', 'profile', 'readiness', 'progress', 'body'] as const;
+export type DataTable = (typeof DATA_TABLES)[number];
 
 export async function getMeta<K extends keyof MetaMap>(key: K): Promise<MetaMap[K] | undefined> {
   const row = await db.meta.get(key);
@@ -49,7 +81,7 @@ export async function setMeta<K extends keyof MetaMap>(key: K, value: MetaMap[K]
   await db.meta.put({ key, value });
 }
 
-/** Preloads the program and history on first launch (spec §8). */
+/** Preloads the program and history on first launch (spec §8). The seed is Version 1 data; the upgrade runs next. */
 export async function ensureSeeded(): Promise<void> {
   await db.transaction('rw', db.exercises, db.templates, db.sessions, db.meta, async () => {
     if (await db.meta.get('seededAt')) return;

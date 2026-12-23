@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ensureSeeded } from './db';
+import { runUpgrade } from './logic/upgrade';
 import { RestTimerProvider } from './components/RestTimer';
 import Today from './screens/Today';
 import Progress from './screens/Progress';
@@ -37,11 +38,20 @@ const LABELS: Record<Tab, string> = { today: 'Today', progress: 'Progress', hist
 export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('today');
 
   useEffect(() => {
     ensureSeeded()
-      .then(() => setReady(true))
+      .then(async () => {
+        // V2 §6.1: on failure the old data is untouched and the app keeps working on it.
+        try {
+          await runUpgrade();
+        } catch (e) {
+          setUpgradeError((e as Error)?.message ?? String(e));
+        }
+        setReady(true);
+      })
       .catch((e) => setError(String(e)));
     void navigator.storage?.persist?.();
   }, []);
@@ -56,6 +66,16 @@ export default function App() {
       <div className="status-band" aria-hidden="true" />
       <main className="app">
         {error && <div className="notice bad">Could not open the database: {error}</div>}
+        {upgradeError && (
+          <div className="notice bad" role="alert" style={{ marginBottom: 12 }}>
+            <strong>The upgrade to Version 2 did not run.</strong> Your data was not changed — everything is
+            still there and the app works as before. It will try again next time you open it. Export a backup
+            from Program → Settings to be safe. <span className="small">({upgradeError})</span>
+            <div style={{ marginTop: 8 }}>
+              <button className="btn sm" onClick={() => setUpgradeError(null)}>OK</button>
+            </div>
+          </div>
+        )}
         {ready && (
           <>
             {tab === 'today' && <Today />}

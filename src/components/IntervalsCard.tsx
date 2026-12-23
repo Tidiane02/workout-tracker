@@ -18,7 +18,7 @@ export function IntervalsCard({
 }) {
   const timer = useRestTimer();
   const ivs = session.intervals ?? [];
-  const tgt = session.intervalTarget ?? (plan ? { workSeconds: plan.workSeconds, speedMph: plan.speedMph, incline: plan.incline } : undefined);
+  const tgt = session.intervalTarget ?? (plan ? { workSeconds: plan.workSeconds, speedMph: plan.speedMph, speedsMph: plan.speedsMph, incline: plan.incline } : undefined);
   const [open, setOpen] = useState<number | null>(null);
 
   const set = (i: number, patch: Partial<Interval>) =>

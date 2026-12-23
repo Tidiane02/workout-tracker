@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { db, getMeta } from '../db';
 import { useLive } from '../hooks';
+import { loadTemplates } from '../logic/templates';
 import type { Session, Template } from '../types';
 import { buildSession, DETRAIN_DAYS, lastTrainingDate } from '../logic/build';
 import { finishSession } from '../logic/finish';
@@ -23,7 +24,7 @@ export function templateTitle(t?: Template, s?: Session): string {
 
 export default function Today() {
   const exercises = useLive(() => db.exercises.toArray());
-  const templates = useLive(() => db.templates.orderBy('order').toArray());
+  const templates = useLive(loadTemplates);
   const schedule = useLive(() => getMeta('schedule'));
   const sessions = useLive(() => db.sessions.toArray());
 

@@ -1,6 +1,7 @@
 import type { Exercise, LoggedExercise, LoggedSet, Session, Template, TemplateItem } from '../types';
 import { daysBetween, roundTo, uid } from '../util';
 import { currentTargetReps, itemWeights } from './format';
+import { planSpeeds } from './targets';
 
 export const DETRAIN_DAYS = 7;
 
@@ -71,11 +72,12 @@ export function buildSession(
   };
   if (t.intervalPlan) {
     const p = t.intervalPlan;
-    session.intervalTarget = { workSeconds: p.workSeconds, speedMph: p.speedMph, incline: p.incline };
-    session.intervals = Array.from({ length: p.count }, () => ({
+    const speeds = planSpeeds(p);
+    session.intervalTarget = { workSeconds: p.workSeconds, speedMph: Math.min(...speeds), speedsMph: speeds, incline: p.incline };
+    session.intervals = speeds.map((speedMph) => ({
       targetSeconds: p.workSeconds,
       actualSeconds: p.workSeconds,
-      speedMph: p.speedMph,
+      speedMph,
       incline: p.incline,
       completed: false,
     }));

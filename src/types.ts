@@ -22,21 +22,25 @@ export interface TemplateItem {
   sets: number;
   repsMin: number;
   repsMax: number; // repsMin === repsMax for fixed reps
-  targetReps?: number; // v1+: current rep target (double progression / bodyweight)
-  targetWeight?: number;
-  setWeights?: number[]; // v1+: per-set weights for ramps, e.g. 155,155,165,165
   targetSeconds?: number;
   distance?: number; // v1+: metres, for sprints
   restSeconds: number;
   rule: Rule;
   notes?: string;
-  missStreak?: number; // v1+: consecutive sessions with 2+ missed sets (rule 4)
+  // Target fields. Since Version 2 these are stored in the shared ExerciseProgress record and only
+  // filled in on the "merged" view of a template (logic/targets.ts). Stored Version 1 templates had them.
+  targetReps?: number;
+  targetWeight?: number;
+  setWeights?: number[]; // per-set weights for ramps, e.g. 160,160,170,170
+  missStreak?: number;
+  hideAddWeightSessions?: number;
 }
 
 export interface IntervalPlan {
   count: number;
   workSeconds: number;
-  speedMph: number;
+  speedMph: number; // base speed; `speedsMph` wins when present
+  speedsMph?: number[]; // Version 2: one speed per interval, e.g. 9, 9, 8.5, 8.5
   incline?: number;
   recoverySeconds: number;
   recoverySpeedMph?: number;
@@ -61,7 +65,8 @@ export interface LoggedSet {
   reps?: number;
   seconds?: number;
   distance?: number;
-  feel?: Feel;
+  feel?: Feel; // Version 1 rating — kept as is, never converted
+  repsLeft?: RepsLeft; // Version 2 rating
   done: boolean;
   unbroken?: boolean;
 }
@@ -106,10 +111,14 @@ export interface Session {
   status: 'active' | 'done'; // v1+: in-progress sessions survive closing the app
   exercises: LoggedExercise[];
   intervals?: Interval[];
-  intervalTarget?: { workSeconds: number; speedMph: number; incline?: number };
+  intervalTarget?: { workSeconds: number; speedMph: number; speedsMph?: number[]; incline?: number };
   note?: string;
   changes?: Change[];
   finishedAt?: string;
+  // Version 2
+  mode?: 'full' | 'light';
+  readinessId?: string;
+  soccer?: { type: 'indoor' | 'pickup' | 'ball'; minutes?: number; effort: 'light' | 'full' };
 }
 
 /** 0 = Sunday. Value = template id, or 'rest' | 'easy' | 'ball'. */
@@ -129,15 +138,56 @@ export interface Milestone {
   goal?: boolean;
 }
 
-// ---- Future (v2) — tables exist in the database already, nothing writes to them yet.
+// ---- Version 2 (WORKOUT_APP_V2_SPEC.md §6.2)
+
+export type RepsLeft = 0 | 1 | 2 | 3 | 4; // 4 = "4 or more"
+
+/**
+ * The shared target for one exercise + rep range (§2.2). Template rows with the same exercise and
+ * the same repsMin–repsMax read and write this one record; the number of sets stays per template.
+ */
+export interface ExerciseProgress {
+  id: string; // `${exerciseId}:${repsMin}-${repsMax}`
+  exerciseId: string;
+  targetWeight?: number; // added weight for bodyweight exercises
+  setWeights?: number[];
+  targetReps?: number;
+  missStreak: number;
+  hideAddWeightSessions?: number; // counts down after "Not yet"
+}
+
+export interface Readiness {
+  id: string;
+  date: string;
+  legs: 'fresh' | 'bit-sore' | 'very-sore';
+  sleep: 'under6' | '6to7' | '7plus';
+  soccer: 'none' | 'light' | 'full';
+  pain: boolean;
+  suggestion: 'full' | 'light' | 'swap';
+  chosen: 'full' | 'light' | 'swap';
+}
+
+export interface BodyLog {
+  date: string; // one per day
+  weightLb?: number;
+  proteinG?: number;
+  creatine?: boolean;
+  note?: string;
+}
+
 export interface Profile {
   id: 'me';
-  bodyweightLb?: number;
-  proteinTargetG?: number;
+  proteinMinG: number;
+  proteinMaxG: number;
+  gainMinLbPerMonth: number;
+  gainMaxLbPerMonth: number;
+  creatineStart?: string;
 }
-export interface Readiness {
-  date: string;
-  legs?: number;
-  sleep?: number;
-  indoorSoccerYesterday?: boolean;
+
+/** A full copy of the data kept inside the app (e.g. the Version 1 copy taken before upgrading). */
+export interface Snapshot {
+  id: string; // 'v1-before-upgrade' | 'before-import'
+  label: string;
+  createdAt: string;
+  backup: unknown; // a Backup object (see logic/backup.ts)
 }

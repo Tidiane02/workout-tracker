@@ -2,6 +2,7 @@
 import type { Change, Exercise, IntervalPlan, LoggedExercise, LoggedSet, Session, TemplateItem } from '../types';
 import { fmtNum, fmtSec, roundTo } from '../util';
 import { currentTargetReps, itemWeights, targetLabel, weightsLabel } from './format';
+import { planSpeeds } from './targets';
 
 export interface ItemResult {
   next: TemplateItem;
@@ -126,9 +127,12 @@ export function progressItem(item: TemplateItem, ex: Exercise | undefined, logge
   return missedOutcome(kept);
 }
 
-export function intervalPlanLabel(p: { count?: number; workSeconds: number; speedMph: number; incline?: number }): string {
+/** "4 × 4:00 @ 9/9/8.5/8.5 mph · 1.5%" — one speed shown when they're all the same. */
+export function intervalPlanLabel(p: { count?: number; workSeconds: number; speedMph: number; speedsMph?: number[]; incline?: number }): string {
   const c = p.count != null ? `${p.count} × ` : '';
-  return `${c}${fmtSec(p.workSeconds)} @ ${fmtNum(p.speedMph)} mph${p.incline ? ` · ${fmtNum(p.incline)}%` : ''}`;
+  const speeds = p.count != null ? planSpeeds({ count: p.count, speedMph: p.speedMph, speedsMph: p.speedsMph }) : p.speedsMph ?? [p.speedMph];
+  const sp = speeds.every((s) => s === speeds[0]) ? fmtNum(speeds[0]) : speeds.map(fmtNum).join('/');
+  return `${c}${fmtSec(p.workSeconds)} @ ${sp} mph${p.incline ? ` · ${fmtNum(p.incline)}%` : ''}`;
 }
 
 /** Completed intervals count in full; an unfinished one counts only if a shorter actual time was entered. */
@@ -141,13 +145,23 @@ export function hardMinutes(s: Session): number {
   );
 }
 
-/** Rule 9: all intervals completed at target speed → +1 min per interval (up to max), then +speed step. */
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Treadmill (V1 rule 9 + V2 §2.5). All intervals completed at their target speed →
+ * +1 min per interval up to the max; at the max, speed goes up in two steps:
+ * all at 8.5 → 9.0/9.0/8.5/8.5 → all at 9.0. Anything missed → same plan.
+ */
 export function progressIntervals(plan: IntervalPlan, s: Session): { next: IntervalPlan; change?: Change } {
   const ivs = s.intervals ?? [];
   if (!ivs.length) return { next: plan };
-  const tgt = s.intervalTarget ?? { workSeconds: plan.workSeconds, speedMph: plan.speedMph, incline: plan.incline };
-  const ok = ivs.filter((i) => i.completed && i.speedMph >= tgt.speedMph - 1e-9 && i.actualSeconds >= tgt.workSeconds).length;
-  const fromPlan = { ...plan, workSeconds: tgt.workSeconds, speedMph: tgt.speedMph };
+  const tgt = s.intervalTarget ?? { workSeconds: plan.workSeconds, speedMph: plan.speedMph, speedsMph: plan.speedsMph, incline: plan.incline };
+  const speeds = planSpeeds({ count: plan.count, speedMph: tgt.speedMph, speedsMph: tgt.speedsMph });
+  const ok = speeds.filter((sp, i) => {
+    const iv = ivs[i];
+    return iv && iv.completed && iv.speedMph >= sp - 1e-9 && iv.actualSeconds >= tgt.workSeconds;
+  }).length;
+  const fromPlan: IntervalPlan = { ...plan, workSeconds: tgt.workSeconds, speedMph: Math.min(...speeds), speedsMph: speeds };
   const from = intervalPlanLabel(fromPlan);
   const base = { name: 'Treadmill intervals' };
   if (ok >= plan.count) {
@@ -157,14 +171,23 @@ export function progressIntervals(plan: IntervalPlan, s: Session): { next: Inter
       next = { ...fromPlan, workSeconds: Math.min(tgt.workSeconds + 60, plan.maxWorkSeconds) };
       what = '+1 min per interval';
     } else {
-      next = { ...fromPlan, speedMph: Math.round((tgt.speedMph + plan.speedStep) * 10) / 10 };
-      what = `+${fmtNum(plan.speedStep)} mph`;
+      const lo = Math.min(...speeds);
+      const hi = Math.max(...speeds);
+      if (hi - lo < 1e-9) {
+        const up = round1(lo + plan.speedStep);
+        const half = Math.ceil(plan.count / 2);
+        next = { ...fromPlan, speedsMph: speeds.map((_, i) => (i < half ? up : lo)) };
+        what = `first ${half} at ${fmtNum(up)} mph, the rest stay at ${fmtNum(lo)}`;
+      } else {
+        next = { ...fromPlan, speedMph: hi, speedsMph: speeds.map(() => hi) };
+        what = `all ${plan.count} at ${fmtNum(hi)} mph`;
+      }
     }
     const to = intervalPlanLabel(next);
-    return { next, change: { ...base, kind: 'up', from, to, reason: `All ${plan.count} intervals completed at ${fmtNum(tgt.speedMph)} mph → ${what}` } };
+    return { next, change: { ...base, kind: 'up', from, to, reason: `All ${plan.count} intervals completed at target speed → ${what}` } };
   }
   return {
     next: fromPlan,
-    change: { ...base, kind: 'same', from, to: from, reason: `Completed ${ok} of ${plan.count} intervals at target → keep the same target` },
+    change: { ...base, kind: 'same', from, to: from, reason: `Completed ${ok} of ${plan.count} intervals at target → keep the same plan` },
   };
 }

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { db, getMeta, setMeta } from '../db';
 import { useLive } from '../hooks';
 import type { Exercise, ExerciseType, Schedule, Template } from '../types';
-import { downloadBackup, parseBackup, restoreBackup } from '../logic/backup';
+import { BEFORE_IMPORT, V1_COPY, downloadBackup, getSnapshot, importBackup, parseBackup, restoreSnapshot } from '../logic/backup';
+import { loadTemplates } from '../logic/templates';
 import { Field, NumInput } from '../components/ui';
 import { WEEKDAYS, uid } from '../util';
 import { useTheme, type ThemePref } from '../theme';
@@ -15,7 +16,7 @@ type Section = 'schedule' | 'templates' | 'exercises' | 'settings';
 export default function Program() {
   const [section, setSection] = useState<Section>('schedule');
   const [editing, setEditing] = useState<string | null>(null);
-  const templates = useLive(() => db.templates.orderBy('order').toArray());
+  const templates = useLive(loadTemplates);
   const exercises = useLive(() => db.exercises.toArray());
   const schedule = useLive(() => getMeta('schedule'));
 
@@ -23,7 +24,7 @@ export default function Program() {
 
   const editingT = templates.find((t) => t.id === editing);
   if (editingT) {
-    return <TemplateEditor key={editingT.id} initial={editingT} exercises={exercises} onBack={() => setEditing(null)} />;
+    return <TemplateEditor key={editingT.id} initial={editingT} exercises={exercises} templates={templates} onBack={() => setEditing(null)} />;
   }
 
   return (
@@ -89,7 +90,7 @@ function TemplateList({ templates, onOpen }: { templates: Template[]; onOpen: (i
     if (j < 0 || j >= templates.length) return;
     const list = [...templates];
     [list[idx], list[j]] = [list[j], list[idx]];
-    await db.templates.bulkPut(list.map((t, i) => ({ ...t, order: i })));
+    await db.transaction('rw', db.templates, () => Promise.all(list.map((t, i) => db.templates.update(t.id, { order: i }))));
   };
   return (
     <div className="card">
@@ -268,10 +269,15 @@ function LoggingCard() {
   );
 }
 
+
 // ------------------------------------------------------------------ backup
+type Msg = { text: string; bad?: boolean; notes?: string[] } | null;
+
+const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 function DataPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
   const counts = useLive(async () => ({
     sessions: await db.sessions.count(),
     templates: await db.templates.count(),
@@ -283,11 +289,12 @@ function DataPanel() {
     try {
       const backup = parseBackup(await file.text());
       const n = backup.tables.sessions.length;
-      if (!confirm(`Replace ALL current data with this backup (${n} sessions, exported ${new Date(backup.exportedAt).toLocaleString()})?`)) return;
-      await restoreBackup(backup);
-      setMsg({ text: `Imported ${n} sessions.` });
+      const v = backup.version < 2 ? ' This is a Version 1 backup: it will be upgraded on the way in.' : '';
+      if (!confirm(`Replace ALL current data with this backup (${n} sessions, exported ${when(backup.exportedAt)})?${v}\n\nYour current data is kept as a copy — "Undo last import" in Data safety puts it back.`)) return;
+      const { notes } = await importBackup(backup);
+      setMsg({ text: `Imported ${n} sessions${backup.version < 2 ? ' (Version 1 backup, upgraded)' : ''}.`, notes });
     } catch (e) {
-      setMsg({ text: (e as Error).message, bad: true });
+      setMsg({ text: `Import failed — nothing was changed. ${(e as Error).message}`, bad: true });
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
@@ -299,6 +306,7 @@ function DataPanel() {
         <h2>Backup</h2>
         <p className="muted small">
           Everything is stored only on this device. Export a backup now and then (and before switching phones).
+          Backups from Version 1 and Version 2 can both be imported.
         </p>
         {counts && (
           <p className="small">
@@ -316,8 +324,9 @@ function DataPanel() {
           style={{ display: 'none' }}
           onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])}
         />
-        {msg && <div className={`notice ${msg.bad ? 'bad' : 'info'}`}>{msg.text}</div>}
+        <MsgBox msg={msg} />
       </div>
+      <SafetyCard />
       <div className="card">
         <h2>Storage</h2>
         <p className="muted small" style={{ marginTop: 4 }}>
@@ -326,6 +335,97 @@ function DataPanel() {
             : 'Tip: add the app to your home screen so iOS keeps its data. Exporting backups is still a good idea.'}
         </p>
       </div>
+    </div>
+  );
+}
+
+function MsgBox({ msg }: { msg: Msg }) {
+  if (!msg) return null;
+  return (
+    <div className={`notice ${msg.bad ? 'bad' : 'info'}`}>
+      {msg.text}
+      {!!msg.notes?.length && (
+        <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+          {msg.notes.map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** V2 §6.1: the Version 1 copy taken before the upgrade, and undo for the last import. */
+function SafetyCard() {
+  const [msg, setMsg] = useState<Msg>(null);
+  const v1 = useLive(() => getSnapshot(V1_COPY));
+  const before = useLive(() => getSnapshot(BEFORE_IMPORT));
+  const upgrade = useLive(async () => ({ at: await getMeta('migratedAt'), notes: (await getMeta('migrationNotes')) ?? [] }));
+
+  const restore = async (id: string, question: string, done: string) => {
+    if (!confirm(question)) return;
+    try {
+      const { notes } = await restoreSnapshot(id);
+      setMsg({ text: done, notes });
+    } catch (e) {
+      setMsg({ text: `Restore failed — nothing was changed. ${(e as Error).message}`, bad: true });
+    }
+  };
+
+  const sessionsIn = (s?: { backup: { tables: Record<string, unknown[]> } }) => s?.backup.tables.sessions?.length ?? 0;
+
+  return (
+    <div className="card stack" style={{ marginTop: 12, marginBottom: 12 }}>
+      <h2>Data safety</h2>
+      {upgrade?.at && (
+        <div className="small">
+          Upgraded to Version 2 on {when(upgrade.at)}.
+          {upgrade.notes.length > 0 && (
+            <ul className="muted" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              {upgrade.notes.map((n) => <li key={n}>{n}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      {v1 ? (
+        <>
+          <p className="muted small">
+            Version 1 copy saved {when(v1.createdAt)} · {sessionsIn(v1)} sessions. Kept on this device in case anything looks wrong after the upgrade.
+          </p>
+          <div className="row">
+            <button className="btn grow" onClick={() => downloadBackup(v1.backup).catch((e) => setMsg({ text: String(e), bad: true }))}>
+              Download copy
+            </button>
+            <button
+              className="btn grow"
+              onClick={() =>
+                restore(
+                  V1_COPY,
+                  `Put back the Version 1 copy from ${when(v1.createdAt)} (${sessionsIn(v1)} sessions)? It is upgraded again on the way in. Anything logged since then is replaced — "Undo last import" brings it back.`,
+                  'Version 1 copy restored and upgraded again.',
+                )
+              }
+            >
+              Restore copy
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="muted small">No Version 1 copy on this device.</p>
+      )}
+      {before && (
+        <button
+          className="btn block"
+          onClick={() =>
+            restore(
+              BEFORE_IMPORT,
+              `Undo the last import or restore? This puts back the data you had on ${when(before.createdAt)} (${sessionsIn(before)} sessions).`,
+              'Last import undone.',
+            )
+          }
+        >
+          Undo last import ({when(before.createdAt)})
+        </button>
+      )}
+      <MsgBox msg={msg} />
     </div>
   );
 }
