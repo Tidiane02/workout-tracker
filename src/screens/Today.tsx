@@ -10,6 +10,7 @@ import { ChangeList, SessionStats } from '../components/Summary';
 import { Field, NumInput, Sheet } from '../components/ui';
 import { CheckIn, type CheckInResult } from '../components/CheckIn';
 import { currentOverrides, planFor } from '../logic/readiness';
+import { CreatineToday } from './Body';
 import { daysBetween, fmtDate, toISODate, uid } from '../util';
 
 export const REST_LABELS: Record<string, string> = {
@@ -239,6 +240,7 @@ export default function Today() {
           {session.date === today && overrides[today] && session.templateId === plannedId && <div className="sub">{overrides[today].note}</div>}
           {t?.notes && <div className="sub">{t.notes}</div>}
         </header>
+        <CreatineToday />
         {session.mode === 'light' && (
           <div className="notice info" style={{ marginBottom: 12 }}>
             <strong>Light version</strong> — about 10% lighter, one set fewer per exercise
@@ -286,6 +288,7 @@ export default function Today() {
           <div className="eyebrow">{fmtDate(today)}</div>
           <h1>Done for today ✓</h1>
         </header>
+        <CreatineToday />
         {doneToday.map((s) => (
           <div className="card" key={s.id}>
             <h2>{templateTitle(templates.find((t) => t.id === s.templateId), s)}</h2>
@@ -311,6 +314,7 @@ export default function Today() {
         <h1>{label}</h1>
         <div className="sub">{overrides[today]?.note ? `${overrides[today].note}. ` : ''}Nothing planned today. Recover well — or start a session anyway.</div>
       </header>
+      <CreatineToday />
       <div className="card stack">
         <button className="btn primary block" onClick={() => setSoccer(true)}>Log soccer</button>
         {templates.map((t) => (

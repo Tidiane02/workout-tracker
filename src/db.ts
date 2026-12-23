@@ -31,6 +31,8 @@ export interface MetaMap {
   migrationNotes: string[];
   /** This week's swaps (V2 §4.2) — the saved weekly schedule never changes. */
   weekOverrides: WeekOverrides;
+  /** When the default targets and the first weigh-in were added (V2 §5). */
+  bodySeeded: string;
 }
 
 class WorkoutDB extends Dexie {

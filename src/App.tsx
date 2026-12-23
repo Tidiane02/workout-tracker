@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ensureSeeded } from './db';
 import { runUpgrade } from './logic/upgrade';
+import { ensureBodyDefaults } from './logic/bodyData';
+import Body from './screens/Body';
 import { RestTimerProvider } from './components/RestTimer';
 import Today from './screens/Today';
 import Progress from './screens/Progress';
 import History from './screens/History';
 import Program from './screens/Program';
 
-type Tab = 'today' | 'progress' | 'history' | 'program';
+type Tab = 'today' | 'progress' | 'body' | 'history' | 'program';
 
 const ICONS: Record<Tab, ReactNode> = {
   today: (
@@ -18,6 +20,12 @@ const ICONS: Record<Tab, ReactNode> = {
   progress: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 19h16M5 15l4-4 3 3 6-7" />
+    </svg>
+  ),
+  body: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="16" height="15" rx="3" />
+      <path d="M9 9.5a3 3 0 0 1 6 0M12 9.5l1.5-1.5" />
     </svg>
   ),
   history: (
@@ -33,7 +41,7 @@ const ICONS: Record<Tab, ReactNode> = {
   ),
 };
 
-const LABELS: Record<Tab, string> = { today: 'Today', progress: 'Progress', history: 'History', program: 'Program' };
+const LABELS: Record<Tab, string> = { today: 'Today', progress: 'Progress', body: 'Body', history: 'History', program: 'Program' };
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -50,6 +58,7 @@ export default function App() {
         } catch (e) {
           setUpgradeError((e as Error)?.message ?? String(e));
         }
+        await ensureBodyDefaults().catch((e) => console.error(e));
         setReady(true);
       })
       .catch((e) => setError(String(e)));
@@ -80,6 +89,7 @@ export default function App() {
           <>
             {tab === 'today' && <Today />}
             {tab === 'progress' && <Progress />}
+            {tab === 'body' && <Body />}
             {tab === 'history' && <History />}
             {tab === 'program' && <Program />}
           </>

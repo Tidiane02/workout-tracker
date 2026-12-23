@@ -6,6 +6,7 @@ import { DATA_TABLES, db, getMeta } from '../db';
 import type { Snapshot } from '../types';
 import { toISODate } from '../util';
 import { DATA_VERSION, migrateV1ToV2, type Tables } from './migrate';
+import { ensureBodyDefaults } from './bodyData';
 
 export const BACKUP_FORMAT = 'workout-tracker-backup';
 /** Tables in a Version 1 backup. */
@@ -115,6 +116,7 @@ export async function importBackup(b: Backup): Promise<{ notes: string[] }> {
       if (Array.isArray(rows) && rows.length) await db.table(t).bulkPut(rows);
     }
   });
+  await ensureBodyDefaults();
   return { notes };
 }
 

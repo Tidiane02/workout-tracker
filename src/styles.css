@@ -324,3 +324,10 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
 .left-pick button.on.zero { background: var(--grind-bg); border-color: var(--serious); }
 .chip.left { color: var(--easy-text); }
 .target .aim { color: var(--muted); font-weight: 400; }
+
+/* V2 §5: Body screen */
+.meter { position: relative; height: 10px; border-radius: 999px; background: var(--surface-3); margin-top: 10px; overflow: hidden; }
+.meter .band { position: absolute; top: 0; bottom: 0; background: var(--border); }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--accent); }
+.check.creatine { font-weight: 600; }
+.check.creatine input { width: 22px; height: 22px; }
